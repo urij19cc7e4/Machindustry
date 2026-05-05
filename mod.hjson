@@ -4,6 +4,6 @@ displayName: "[gold[]]Machindustry[[]]"
 hidden: true
 java: true
 main: "machindustry.Machindustry"
-minGameVersion: "157"
+minGameVersion: "154"
 name: "machindustry"
-version: "2.3"
+version: "2.4"
