@@ -18,6 +18,7 @@ import mindustry.game.Team;
 import mindustry.game.EventType.Trigger;
 import mindustry.game.Teams.TeamData;
 import mindustry.gen.Building;
+import mindustry.gen.Unit;
 import mindustry.graphics.Voronoi;
 import mindustry.graphics.Voronoi.GraphEdge;
 import mindustry.world.Block;
@@ -125,69 +126,73 @@ public class WorldState implements AutoCloseable
 		if (beforeUpdateFunc != null)
 			beforeUpdateFunc.run();
 
-		final Queue<BuildPlan> buildQueue = Vars.player.unit().plans;
-		final Seq<BuildPlan> previewQueue = Vars.control.input.selectPlans;
-		final Seq<TeamData> teams = Vars.state.teams.active;
-
-		if (BuildPlansPreview)
-			while (!BuildPlansMachinary.IsEmpty())
-			{
-				final BuildPlan[] buildPlansMachinary = BuildPlansMachinary.Consume();
-				previewQueue.addAll(buildPlansMachinary, 0, buildPlansMachinary.length);
-			}
-		else
-			while (!BuildPlansMachinary.IsEmpty())
-			{
-				final BuildPlan[] buildPlansMachinary = BuildPlansMachinary.Consume();
-				buildQueue.ensureCapacity(buildPlansMachinary.length);
-
-				for (final BuildPlan buildPlan : buildPlansMachinary)
-					buildQueue.addLast(buildPlan);
-			}
-
-		CoreBuild[] cores;
-		int count = buildQueue.size;
-
-		for (final BuildPlan buildPlan : previewQueue)
+		final Unit unit = Vars.player.unit();
+		if (unit != null)
 		{
-			final Block block = buildPlan.block;
+			final Queue<BuildPlan> buildQueue = unit.plans;
+			final Seq<BuildPlan> previewQueue = Vars.control.input.selectPlans;
+			final Seq<TeamData> teams = Vars.state.teams.active;
 
-			if (buildPlan.x + block.size + block.sizeOffset < Width && buildPlan.x + block.sizeOffset >= 0
-				&& buildPlan.y + block.size + block.sizeOffset < Height && buildPlan.y + block.sizeOffset >= 0)
-				++count;
-		}
+			if (BuildPlansPreview)
+				while (!BuildPlansMachinary.IsEmpty())
+				{
+					final BuildPlan[] buildPlansMachinary = BuildPlansMachinary.Consume();
+					previewQueue.addAll(buildPlansMachinary, 0, buildPlansMachinary.length);
+				}
+			else
+				while (!BuildPlansMachinary.IsEmpty())
+				{
+					final BuildPlan[] buildPlansMachinary = BuildPlansMachinary.Consume();
+					buildQueue.ensureCapacity(buildPlansMachinary.length);
 
-		final BuildPlan[] buildPlans = new BuildPlan[count];
-		count = 0;
+					for (final BuildPlan buildPlan : buildPlansMachinary)
+						buildQueue.addLast(buildPlan);
+				}
 
-		for (final BuildPlan buildPlan : buildQueue)
-			buildPlans[count++] = buildPlan;
+			CoreBuild[] cores;
+			int count = buildQueue.size;
 
-		for (final BuildPlan buildPlan : previewQueue)
-		{
-			final Block block = buildPlan.block;
+			for (final BuildPlan buildPlan : previewQueue)
+			{
+				final Block block = buildPlan.block;
 
-			if (buildPlan.x + block.size + block.sizeOffset < Width && buildPlan.x + block.sizeOffset >= 0
-				&& buildPlan.y + block.size + block.sizeOffset < Height && buildPlan.y + block.sizeOffset >= 0)
+				if (buildPlan.x + block.size + block.sizeOffset < Width && buildPlan.x + block.sizeOffset >= 0
+					&& buildPlan.y + block.size + block.sizeOffset < Height && buildPlan.y + block.sizeOffset >= 0)
+					++count;
+			}
+
+			final BuildPlan[] buildPlans = new BuildPlan[count];
+			count = 0;
+
+			for (final BuildPlan buildPlan : buildQueue)
 				buildPlans[count++] = buildPlan;
+
+			for (final BuildPlan buildPlan : previewQueue)
+			{
+				final Block block = buildPlan.block;
+
+				if (buildPlan.x + block.size + block.sizeOffset < Width && buildPlan.x + block.sizeOffset >= 0
+					&& buildPlan.y + block.size + block.sizeOffset < Height && buildPlan.y + block.sizeOffset >= 0)
+					buildPlans[count++] = buildPlan;
+			}
+
+			count = 0;
+
+			for (final TeamData teamData : teams)
+				count += teamData.cores.size;
+
+			cores = new CoreBuild[count];
+			count = 0;
+
+			for (final TeamData teamData : teams)
+				for (final CoreBuild coreBuild : teamData.cores)
+					cores[count++] = coreBuild;
+
+			_cores = cores;
+			BuildPlans = buildPlans;
+
+			++BuildPlanEpoch;
 		}
-
-		count = 0;
-
-		for (final TeamData teamData : teams)
-			count += teamData.cores.size;
-
-		cores = new CoreBuild[count];
-		count = 0;
-
-		for (final TeamData teamData : teams)
-			for (final CoreBuild coreBuild : teamData.cores)
-				cores[count++] = coreBuild;
-
-		_cores = cores;
-		BuildPlans = buildPlans;
-
-		++BuildPlanEpoch;
 
 		if (afterUpdateFunc != null)
 			afterUpdateFunc.run();
